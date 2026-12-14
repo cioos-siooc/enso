@@ -25,6 +25,7 @@ from shared.domain import global_grid, quantities, region_groups, regions, subse
 from shared.domain import variable as variable_meta  # `variable` is a query param name in /image
 
 from modules import render, state
+from modules.access_log import AccessLogMiddleware
 from modules.land import LandLayerError, land_point_timeseries
 from modules.freshness import data_freshness
 from modules.clickhouse_helpers import client, reset
@@ -105,6 +106,11 @@ app.add_middleware(
 # rather than the default 9: the same size within a few percent at a fraction of
 # the CPU, and every chart request pays it.
 app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=6)
+
+# Added last, so it is the outermost: it logs the bytes gzip actually sent, and
+# the time of the whole request. Replaces uvicorn's access line (run with
+# --no-access-log); the format and why are in modules/access_log.py.
+app.add_middleware(AccessLogMiddleware)
 
 
 # --- Models -----------------------------------------------------------------

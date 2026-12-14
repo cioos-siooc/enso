@@ -62,6 +62,8 @@ Offset from the ocean-acidification-dashboard's 9010–9014 so both stacks can r
 
 Usage analytics: the shared CIOOS Pacific Umami at `analytics.cioospacific.ca` (its own
 repo, `cioos-pacific-analytics`, like Prefect's), browser only — docs/analytics.md.
+Server-side, the API writes an access line per request for cioos-pacific-obs
+(`api/modules/access_log.py`, uvicorn `--no-access-log`) — also docs/analytics.md.
 
 ## Common commands
 

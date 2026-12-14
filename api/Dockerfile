@@ -24,4 +24,5 @@ RUN chmod -R a+rwX /app
 
 EXPOSE 4000
 
-CMD ["uvicorn", "SERVER:app", "--host", "0.0.0.0", "--port", "4000"]
+# --no-access-log: modules/access_log.py writes the access line instead.
+CMD ["uvicorn", "SERVER:app", "--host", "0.0.0.0", "--port", "4000", "--no-access-log"]

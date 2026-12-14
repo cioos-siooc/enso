@@ -1,4 +1,4 @@
-# Usage analytics (Umami)
+# Usage analytics (Umami, and the API access log)
 
 What is instrumented, what deliberately is not, and why.
 
@@ -27,7 +27,7 @@ answers the same questions.
   Nuxt 4's srcDir — a top-level `front/plugins/` is not picked up at all.
   **A blank website ID is a silent no-op** and the dev default; nothing guards at the call
   sites.
-- **The API sends nothing.** Its server-side events duplicated the browser's
+- **The API sends Umami nothing.** Its server-side events duplicated the browser's
   `point_selected`/`region_selected`; only direct API users (curl, scripts) are not
   counted.
 - **Events before the script loads are queued, not lost.** The script is deferred, so
@@ -74,3 +74,31 @@ reached only from the region menu, so picking the region already active is still
 — and from point scope it *is* the gesture that enters region scope. Guarding it on
 `changed`, as the fetch below it rightly is, made the commonest path of all — open the
 menu, pick the default region — report nothing. Found in the browser, not by reading.
+
+## The API access log (cioos-pacific-obs)
+
+Umami sees the browser. The API's access log sees every request, including direct API users
+(scripts, curl) and response times, status and bytes. The cioos-pacific-obs agent reads it from
+the `api` container's stdout, and its gateway turns each line into a row of
+`analytics.requests` with `app = 'osta'` (Grafana: Usage analytics and Operations folders).
+
+- **`api/modules/access_log.py` writes the line,** a plain ASGI middleware added last in
+  `SERVER.py`, so it is the outermost: bytes are what gzip sent and the time is the whole
+  request. uvicorn runs with **`--no-access-log`** (Dockerfile, both compose files), because its
+  own line has no bytes, user agent, referrer or time, and behind Cloudflare its address is
+  Cloudflare's.
+- **The format** is the one the obs gateway parses for every app (its
+  `central/gateway/analytics/common.yaml`):
+  `<CF-Connecting-IP> - - [<time>] "<request>" <status> <bytes> "<referrer>" "<user agent>" <ms> <CF-IPCountry> <peer>`.
+  `tests/test_access_log.py` holds a copy of the gateway's pattern; change both together.
+- **POST bodies:** for `/timeseries`, `/landTimeseries`, `/regionTimeseries` and
+  `/monthlyRanking`, `variable` and `period` from the JSON body are added to the logged query
+  (`/timeseries?variable=anom&period=monthly`). **Never the coordinates.** Only plain names of up
+  to 32 characters are logged.
+- **`CF-Connecting-IP` is for counting only.** A request that reaches the published port directly
+  can set it. A value that is not an address is logged as `-`.
+- **The logs must carry the Compose labels.** `x-logging` sets `labels-regex` for
+  `com.docker.compose.project`/`service`; without it the agent can't tell `api` from `front`.
+  The obs gateway counts project `enso-prod` **and** service `api` only (its
+  `central/gateway/analytics/osta.yaml` and `transform/analytics_apps`): dev and preview stacks are
+  not counted. There, `dataset_id` is the variable and `resource_id` the region key.

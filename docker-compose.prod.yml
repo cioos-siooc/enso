@@ -68,12 +68,15 @@ x-process-env: &process-env
 
 # Docker's json-file driver keeps every line forever by default, and `api` logs
 # a line per request — including every `/image` frame playback prefetches. Capped
-# per container at 5 x 20 MB.
+# per container at 5 x 20 MB. labels-regex puts the Compose project and service in
+# each line, so the cioos-pacific-obs agent can tell `api` from `front`; set here so
+# it holds on a host whose /etc/docker/daemon.json doesn't have it.
 x-logging: &logging
   driver: json-file
   options:
     max-size: "20m"
     max-file: "5"
+    labels-regex: "^com\\.docker\\.compose\\.(project|service)$"
 
 x-process: &process
   logging: *logging
@@ -179,6 +182,7 @@ services:
       uvicorn SERVER:app --host 0.0.0.0 --port 4000
       --workers ${API_WORKERS:-4}
       --timeout-keep-alive 65
+      --no-access-log
     healthcheck:
       # /health checks ClickHouse reachability too, which is what front's
       # depends_on wants to wait for.
