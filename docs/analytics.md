@@ -102,3 +102,29 @@ the `api` container's stdout, and its gateway turns each line into a row of
   The obs gateway counts project `enso-prod` **and** service `api` only (its
   `central/gateway/analytics/osta.yaml` and `transform/analytics_apps`): dev and preview stacks are
   not counted. There, `dataset_id` is the variable and `resource_id` the region key.
+
+## Traces and metrics (cioos-pacific-obs)
+
+The access line above is a log line, so the obs agent reads it from stdout with every other line. Traces and
+request metrics go over OTLP instead, and only when `docker-compose.otel.yml` is added to the compose command:
+
+```bash
+docker compose -f docker-compose.prod.yml -f docker-compose.otel.yml --env-file .env.prod up -d --build
+```
+
+That file sets `OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-agent:4318` and puts `api` on the `otel` network, which the
+host's obs agent creates. Without it, `api/modules/telemetry.py` does nothing and the API needs no agent.
+
+- **Traces** (Grafana → Tempo): one span per request, named by route (`GET /region/{key}`, never the key), with a
+  child span per ClickHouse call and the exception on a 500. Sampled at 0.25 (`OTEL_TRACES_SAMPLER_ARG`).
+  `/health` is not traced.
+- **Metrics** (Prometheus): `http_server_request_duration_seconds` and `http_server_active_requests`, per
+  `http_route` and `http_response_status_code`, every request, exported every 60 s. Each uvicorn worker is its own
+  `instance`; sum over it.
+- **Logs**: not sent over OTLP. The agent already has stdout, and the gateway counts the access line once from
+  there; a second copy would double the usage numbers. The API's own lines (`enso.*`) get `trace_id=<id>` when
+  telemetry is on; the access line does not (its format is the gateway's parsing contract).
+
+All three carry `service.namespace` = the compose project (`enso-prod`, dev `enso`) and `service.name=api`, the
+names the agent gives the container's logs. Tests: `tests/test_telemetry.py` (the SDK parts run in the API image;
+the docstring has the command).

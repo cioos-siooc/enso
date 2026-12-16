@@ -24,7 +24,7 @@ from pydantic import BaseModel, Field
 from shared.domain import global_grid, quantities, region_groups, regions, subset, variable, variables
 from shared.domain import variable as variable_meta  # `variable` is a query param name in /image
 
-from modules import render, state
+from modules import render, state, telemetry
 from modules.access_log import AccessLogMiddleware
 from modules.land import LandLayerError, land_point_timeseries
 from modules.freshness import data_freshness
@@ -111,6 +111,10 @@ app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=6)
 # the time of the whole request. Replaces uvicorn's access line (run with
 # --no-access-log); the format and why are in modules/access_log.py.
 app.add_middleware(AccessLogMiddleware)
+
+# Traces and metrics for cioos-pacific-obs, only when OTEL_EXPORTER_OTLP_ENDPOINT is
+# set (docker-compose.otel.yml). Its span wraps the whole stack above.
+telemetry.setup(app, LOG_FORMAT)
 
 
 # --- Models -----------------------------------------------------------------

@@ -1,0 +1,26 @@
+# Traces and metrics from `api` to the host's cioos-pacific-obs agent (api/modules/telemetry.py).
+# Add it to the usual command, on a host whose agent is running (it creates the `otel` network):
+#
+#   docker compose -f docker-compose.prod.yml -f docker-compose.otel.yml --env-file .env.prod up -d --build
+#   docker compose -f docker-compose.dev.yml  -f docker-compose.otel.yml --env-file .env.dev  up -d
+#
+# Without this file the API sends nothing, and needs no agent. Logs need neither: the agent reads every
+# container's stdout already.
+#
+# service.namespace is the Compose project (enso-prod / enso), the same name the agent gives the container's logs
+# and metrics, so Grafana finds all three under one name. Traces are sampled at OTEL_TRACES_SAMPLER_ARG (default
+# 0.25: map playback makes many small /image requests; the request metrics count every request either way).
+
+services:
+  api:
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-agent:4318}
+      OTEL_SERVICE_NAME: api
+      OTEL_RESOURCE_ATTRIBUTES: service.namespace=${COMPOSE_PROJECT_NAME}
+      OTEL_TRACES_SAMPLER: parentbased_traceidratio
+      OTEL_TRACES_SAMPLER_ARG: ${OTEL_TRACES_SAMPLER_ARG:-0.25}
+    networks: [default, otel]
+
+networks:
+  otel:
+    external: true
